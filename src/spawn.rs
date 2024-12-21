@@ -17,10 +17,6 @@ pub struct Info {
     pub env: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stdin: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub raw_stdout: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub raw_stderr: Option<String>,
 }
 
 fn describe_program(cmd: &OsStr) -> String {
@@ -51,8 +47,6 @@ impl Info {
                 })
                 .collect(),
             stdin: stdin.as_ref().map(|x| String::from_utf8_lossy(x).into()),
-            raw_stdout: None,
-            raw_stderr: None,
         }
     }
 }
@@ -60,7 +54,7 @@ impl Info {
 /// Implemented by different types that can be spawned and snapshotted.
 pub trait Spawn {
     #[doc(hidden)]
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output);
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output);
 }
 
 /// Utility methods for spawning.
@@ -84,14 +78,14 @@ pub struct SpawnWithStdin<'a> {
 }
 
 impl<'a> Spawn for SpawnWithStdin<'a> {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         self.spawn
             .spawn_with_info(Some(stdin.unwrap_or(mem::take(&mut self.stdin))))
     }
 }
 
 impl Spawn for Command {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         let info = Info::from_std_command(self, stdin.as_deref());
         let output = if let Some(stdin) = stdin {
             self.stdin(Stdio::piped());
@@ -108,12 +102,12 @@ impl Spawn for Command {
         } else {
             self.output().unwrap()
         };
-        (info, output)
+        (info, None, output)
     }
 }
 
 impl<'a> Spawn for &'a mut Command {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         <Command as Spawn>::spawn_with_info(self, stdin)
     }
 }
@@ -158,7 +152,7 @@ impl DerefMut for StdinCommand {
 
 #[allow(deprecated)]
 impl Spawn for StdinCommand {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         Command::spawn_with_info(
             &mut self.command,
             Some(stdin.unwrap_or(mem::take(&mut self.stdin))),
@@ -167,7 +161,7 @@ impl Spawn for StdinCommand {
 }
 
 impl<'a, T: AsRef<OsStr>> Spawn for &'a [T] {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         let mut cmd = Command::new(self.first().expect("expected program name as first item"));
         for arg in &self[1..] {
             cmd.arg(arg);
@@ -177,13 +171,13 @@ impl<'a, T: AsRef<OsStr>> Spawn for &'a [T] {
 }
 
 impl<T: AsRef<OsStr>, const N: usize> Spawn for [T; N] {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         (&self[..]).spawn_with_info(stdin)
     }
 }
 
 impl<T: AsRef<OsStr>> Spawn for Vec<T> {
-    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Output) {
+    fn spawn_with_info(&mut self, stdin: Option<Vec<u8>>) -> (Info, Option<String>, Output) {
         (&self[..]).spawn_with_info(stdin)
     }
 }

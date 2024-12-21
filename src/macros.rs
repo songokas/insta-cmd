@@ -2,9 +2,12 @@
 #[doc(hidden)]
 macro_rules! _run_and_snapshot {
     ($cmd:expr, $body:expr) => {{
-        let (info, output) = $crate::_macro_support::Spawn::spawn_with_info(&mut $cmd, None);
+        let (info, description, output) = $crate::_macro_support::Spawn::spawn_with_info(&mut $cmd, None);
         let mut settings = $crate::_macro_support::insta::Settings::clone_current();
         settings.set_info(&info);
+        if let Some(description) = &description {
+            settings.set_description(description);
+        }
         settings.set_omit_expression(true);
         settings.bind(|| {
             #[allow(clippy::redundant_closure_call)]
