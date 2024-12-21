@@ -11,12 +11,16 @@ use serde::Serialize;
 
 #[derive(Clone, Serialize)]
 pub struct Info {
-    program: String,
-    args: Vec<String>,
+    pub program: String,
+    pub args: Vec<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    env: BTreeMap<String, String>,
+    pub env: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    stdin: Option<String>,
+    pub stdin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw_stdout: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw_stderr: Option<String>,
 }
 
 fn describe_program(cmd: &OsStr) -> String {
@@ -47,6 +51,8 @@ impl Info {
                 })
                 .collect(),
             stdin: stdin.as_ref().map(|x| String::from_utf8_lossy(x).into()),
+            raw_stdout: None,
+            raw_stderr: None,
         }
     }
 }
